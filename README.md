@@ -22,6 +22,7 @@ location-labeling/            answer set: sample, SATP links, suggestions, label
 models/location-models/       location extraction models and experiments
 papers/location-extraction/   the paper's figures and results
 village-matching/             fuzzy matching of coded villages to SHRUG
+presentations/                talks (location-extraction: Peace Science, Pittsburgh, November 2026)
 data/                         SATP coded data used here (see SOURCE.md)
 ```
 
