@@ -1,0 +1,247 @@
+---
+title: "From Places to Points"
+subtitle: "Lessons from Geolocating Maoist Violence in India"
+author:
+  - name: Emmanuel Teitelbaum
+date: today
+date-format: long
+footer: "[View Our Code and Data](https://github.com/gw-code-satp/satp-geocoding)"
+logo: images/other/esia-logo.png
+format:
+  revealjs:
+    theme: [simple, light-gw.scss]
+    transition: fade
+    slide-number: true
+    chalkboard: true
+execute:
+  eval: false
+---
+
+# Overview
+
+## Machine Coding SATP {.smaller}
+
+- 10,000 hand-coded incidents of the Maoist insurgency in India, 2005-2016, from the South Asia Terrorism Portal
+- Three stages
+  - **Classification:** perpetrator, action type, target type (encoders)
+  - **Counts:** deaths, injuries, arrests, surrenders, abductions (T5)
+  - **Location:** find where the event happened in a list of Indian villages
+- What should the goecoding pipeline look like?
+
+::: {.notes}
+Some of you saw stages 1 and 2 in Orlando and Vancouver. Today is stage 3, early, and I want your feedback.
+:::
+
+## Where Would You Put the Pin? {.smaller}
+
+Coded summary: a bus hit by a landmine "in Narayanpur District"
+
+From the SATP report:
+
+> "Four civilians ... sustained minor injuries in the low-intensity blast **near Maharbeda village under Jhara Police Station limits**." ... "As the bus reached **Rakasnala rivulet between Dhaudai and Jhara**, rebels triggered the blast"
+
+. . .
+
+- No Maharbeda in the Census village list
+- Closest spelling: Markabeda, 10 km away
+- My label: **within Jhara police station limits**
+
+::: {.notes}
+Four candidate answers in two sentences. The coders left the village blank. The right answer is not a village at all.
+:::
+
+## {background-color="white"}
+
+![](images/maps/maharbeda.png){fig-align="center" height="640"}
+
+::: {.notes}
+Dhaudai is SHRUG's Dhodai, 6 km south of Jhara. The pipeline's Markabeda is 10 km north. Narayanpur also has a second Jhara, 17 km west.
+:::
+
+## Where Would You Put the Pin?
+
+> "IEDs ... were recovered by the SF personnel on search operation in **Barigada-Sashank village** in Khunti District"
+
+. . .
+
+- Two villages named Barigara in Khunti, 37 km apart
+- No Sashank in the Census list
+- OpenStreetMap has a hamlet called Sasang 3 km from one of them
+- My label: **in Barigara (Erki Tamar II)**, probable
+
+::: {.notes}
+A judgment from outside evidence. The pipeline picks the other Barigara, 37 km away.
+:::
+
+## {background-color="white"}
+
+![](images/maps/barigara.png){fig-align="center" width="100%"}
+
+::: {.notes}
+Sasang is 3 km from the Barigara I chose, in the next village (Maipa).
+:::
+
+# Four Challenges
+
+## Challenge 1: Location Precision {.smaller}
+
+Of my first 100 labels:
+
+| Location | Labels |
+|---|---|
+| In a village or town | 34 |
+| Near a village or town | 33 |
+| Within police station limits | 15 |
+| District or subdistrict only | 17 |
+| In a forest or area | 1 |
+
+- Most events are not *in* a village
+- **Possible fix:** Code precision as part of the label (a place and a relation).
+
+## Challenge 2: Transliteration {.smaller}
+
+- English reports romanize names from Hindi, Odia, Telugu, Marathi and tribal languages, with no standard spelling
+- The Census and OpenStreetMap each romanize their own way
+
+| Report | Census |
+|---|---|
+| Barigada | Barigara |
+| Chatupara | Chhatupara |
+| Meenapur | Minapur |
+| Gurramveedhi | Gummaveedhi |
+| Davaichh | Dabhaich |
+
+- **Possible fix:** Indian-specific matching and transliteration tools like masala-merge or IndicXlit.
+
+## Challenge 3: Naming Conventions {.smaller}
+
+- **A quarter of villages share their name with another village in the same district**
+  - 130 districts in our sample: 24% of villages, 12% with two or more namesakes
+  - Deoghar has 38 villages called Nawadih
+- Compound names: neighboring villages are referred to as hyphenated place names ( e.g. "Barigada-Sashank") 
+- **Possible fix:** Use the other places in the text (police station, block, nearby villages) to choose among name.
+
+## Challenge 4: Points and Boundaries {.smaller}
+
+- Median village about 2 sq km, about 1.6 km across
+- Census boundaries and OpenStreetMap points off by 1km
+- **A third of OpenStreetMap village points fall in a different census village**
+
+| State | OSM point in another village |
+|---|---|
+| Chhattisgarh | 55% |
+| Odisha | 42% |
+| Andhra Pradesh | 35% |
+| Jharkhand | 22% |
+| Maharashtra | 20% |
+| Madhya Pradesh | 13% |
+
+- **Possible fix:** Assign events to census villages based on names, use coordinates for display.
+
+::: {.notes}
+Anyone joining geocoded events to small units has this problem. Many villages here were never surveyed, so their boundaries are estimated.
+:::
+
+# The Pipeline
+
+## Gazetteers
+
+- **SHRUG** (Development Data Lab): the 2011 Census's 600,000 villages and towns, each with a code, a boundary and a point
+- **OpenStreetMap:** police and railway stations, forests, hills, hamlets
+- **GeoNames** lacks most of these villages
+  - Mordecai lands in the coded district for 24% of incidents
+- **Google** terms rule out storing or training on coordinates
+
+## Three Stage Pipeline
+
+Modeled on NGEC (Halterman)
+
+1. **Look up.** List every place in the text and find candidates in SHRUG and OpenStreetMap.
+2. **Where did it happen?** Read the textual description and return the place where the event happened along with its relation and the relevant quote.
+3. **Resolve.** Find that place among the candidates from step one.
+
+::: {.notes}
+NGEC's model returns a location span and code links it to Mordecai's geoparse. Step 2 is that idea plus the relation. Step 3 is where our gazetteers and rules replace Mordecai.
+:::
+
+## Step 1: Look Up
+
+- **Tried:** Flan-T5 plus Google geocoding, then Mordecai with GeoNames
+- **Now:** GPT-4o-mini lists every place, and code looks each one up in SHRUG and OpenStreetMap
+- **Next:** transliterate names into the local script and back (IndicXlit), match with masala-merge; try open model in place of GPT-mini
+
+## Step 2: Where Did It Happen?
+
+- **Tried:** Chat GPT 4o mini chose from a list of geocoded options based on description (location and resolution)
+- **Now:** LLM is prompted to return the place, its relation and the quote (only location)
+- **Next:** open model, or small model trained on a large model's labels (bespoke or Halterman's Qwen 0.8B)
+
+## Step 3: Resolve
+
+- **Tried:** let the step 2 model pick the record (no step 3)
+- **Now:** in consultation with AI, add rules after each miss
+  - Prefer matches in the coded district and near a named police station, choose the village a police station or forest is named after, if between X and Y choose the one with the higher match score, etc. 
+- **Next:** a trained ranker in place of the rules (conditional logit, tree-based, neural ranker) or something more flexible like LLM with tool-calling
+
+## {background-image="images/app-screenshot.png" background-size="contain" background-color="white"}
+
+::: {.notes}
+I built this to torture myself over the winter break. Each label is a record, a relation, a certainty and a map point. 100 validation labels so far. The label was the app's suggested pick in 63, and in 21 it was not among the options. This incident shows Challenge 2: the report says Machh Bhandar, the Census says Madhbhandar (spelling similarity 0.89), and the station is Ghurabandha in the report, Gurbandha in SHRUG.
+:::
+
+# (Very) Preliminary Results
+
+## Results by Step
+
+100 validation labels
+
+| Step | Right |
+|---|---|
+| Step 1 finds the labeled record among the candidates | 95 |
+| Step 2 names the right place | 79 |
+| End to end, right place | 79 |
+| End to end, right place and relation | 76 |
+
+## Where the Errors Are {.smaller}
+
+First step that failed, 24 misses
+
+| Step | Misses |
+|---|---|
+| 1: record not found | 5 |
+| 2: another place, or the wrong relation | 14 |
+| 3: wrong record | 5 |
+
+Most errors come from reading the text (step 2):
+
+- "planted under the Ghori Ghat Main road ... passing through Jolhatetaria village": the model gives the road, not the village
+
+- "in Gangaloor area": the model says in, the label says near
+
+## Accuracy of Pins
+
+84 labels with a map point 
+
+|  | Within 2 km | Within 10 km |
+|---|---|---|
+| The pipeline | 60 | 68 |
+| Human coders | 18 | 35 |
+
+## Feedback?
+
+:::{.columns}
+
+::: {.column width="50%"}
+Thank you!
+
+<br>
+<br>
+
+I look forward to your feedback...
+:::
+
+::: {.column width="50%"}
+{{< qrcode https://github.com/gw-code-satp/satp-geocoding width=400 height=400 colorDark='#00264A' >}}
+:::
+
+:::
