@@ -4,10 +4,11 @@ The SATP coded data here are the files the location code reads, kept with their 
 
 | File | Contents |
 |---|---|
-| `satp_clean.csv` | All coded incidents, 2005-2016, with dates settled from SATP |
-| `location_info.csv`, `location_info_augmented.csv` | Location fields used by the location models |
-| `satp_location_matched.csv`, `satp_location_matched_lat_long.csv` | Coded locations matched to SHRUG places, with coordinates |
-| `date_corrections.csv` | Incidents whose date and incident number disagreed |
+| `satp_clean.csv` | Cleaned incident-level data, one row per incident, 2005-2016 (dates settled from SATP) |
+| `location_info.csv` | Location fields |
+| `location_info_augmented.csv` | Location fields with block and other areas combined, used by the current location models |
+| `satp_location_matched.csv`, `satp_location_matched_lat_long.csv` | Earlier location training data |
+| `date_corrections.csv` | Incidents whose date disagrees with the date in the incident number (written by `check_dates.R` in `satp-data`) |
 | `satp_dates.csv` | Dates settled from SATP, written by `location-labeling/satp_dates.py`. It feeds `wrangle_satp.qmd` in `satp-data`: copy it there after a rerun |
 
 ## SHRUG place names (not in the repository)
